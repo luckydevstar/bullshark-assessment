@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import type { SortField, SortOrder } from './types/item';
 import { useItems } from './hooks/useItems';
 import { useFavourites } from './hooks/useFavourites';
@@ -10,6 +10,7 @@ import { SearchBar } from './components/SearchBar';
 import { CategoryFilter } from './components/CategoryFilter';
 import { SortControls } from './components/SortControls';
 import { ItemCard } from './components/ItemCard';
+import { Pagination } from './components/Pagination';
 import { Star } from 'lucide-react';
 
 const App = () => {
@@ -23,12 +24,21 @@ const App = () => {
   const [sortField, setSortField] = useState<SortField>('price');
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
   const [showFavouritesOnly, setShowFavouritesOnly] = useState(false);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 8;
 
   // Debounce search query for performance
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
   // Get unique categories from items
   const categories = useMemo(() => getUniqueCategories(items), [items]);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [debouncedSearchQuery, selectedCategory, showFavouritesOnly, sortField, sortOrder]);
 
   // Apply filters and sorting
   const filteredAndSortedItems = useMemo(() => {
@@ -50,6 +60,14 @@ const App = () => {
 
     return result;
   }, [items, debouncedSearchQuery, selectedCategory, showFavouritesOnly, favourites, sortField, sortOrder]);
+
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredAndSortedItems.length / itemsPerPage);
+  const paginatedItems = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    return filteredAndSortedItems.slice(startIndex, endIndex);
+  }, [filteredAndSortedItems, currentPage, itemsPerPage]);
 
   // Handle sort change
   const handleSortChange = (field: SortField, order: SortOrder) => {
@@ -139,16 +157,27 @@ const App = () => {
             type={showFavouritesOnly ? 'no-favourites' : 'no-results'} 
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredAndSortedItems.map((item) => (
-              <ItemCard
-                key={item.id}
-                item={item}
-                isFavourite={isFavourite(item.id)}
-                onToggleFavourite={toggleFavourite}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {paginatedItems.map((item) => (
+                <ItemCard
+                  key={item.id}
+                  item={item}
+                  isFavourite={isFavourite(item.id)}
+                  onToggleFavourite={toggleFavourite}
+                />
+              ))}
+            </div>
+            
+            {/* Pagination */}
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              onPageChange={setCurrentPage}
+              itemsPerPage={itemsPerPage}
+              totalItems={filteredAndSortedItems.length}
+            />
+          </>
         )}
       </div>
     </div>
